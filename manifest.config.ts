@@ -5,7 +5,7 @@ export default defineManifest({
   manifest_version: 3,
   name: pkg.name,
   version: pkg.version,
-  description: '나이스(NEIS) 체험학습·결석계·봉사활동 출결 점검, 세션 자동 연장 및 나의 할일 알림 도우미',
+  description: '나이스(NEIS) 체험학습·결석계·봉사활동 출결 점검, 학생부 일괄 입력 도우미, 세션 자동 연장 및 나의 할일 알림',
   icons: {
     48: 'public/logo.png',
     128: 'public/logo-128.png',
@@ -28,6 +28,7 @@ export default defineManifest({
   permissions: [
     'sidePanel',
     'notifications',
+    'alarms',
   ],
   host_permissions: [
     "https://*.neis.go.kr/*"
@@ -36,16 +37,9 @@ export default defineManifest({
     {
       "resources": ["neis-bridge.js"],
       "matches": ["https://*.neis.go.kr/*"]
-    },
-    {
-      "resources": ["transformers/*.wasm", "transformers/*.mjs"],
-      "matches": ["<all_urls>"]
     }
   ],
   side_panel: {
     default_path: 'src/sidepanel/index.html',
-  },
-  content_security_policy: {
-    extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
   },
 })

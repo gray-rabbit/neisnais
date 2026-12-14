@@ -94,9 +94,22 @@
   }
 
   onMount(() => {
+    const onMessage = (message: { type?: string }) => {
+      if (message?.type === "NEISNAIS_BATCH_MODAL_CLOSED") {
+        rawText = "";
+        statusMsg = "";
+        errorMsg = "";
+      }
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+
     if (autoOpenModal) {
       void openBatchModal();
     }
+
+    return () => {
+      chrome.runtime.onMessage.removeListener(onMessage);
+    };
   });
 </script>
 

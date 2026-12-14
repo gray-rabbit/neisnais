@@ -29,7 +29,20 @@
           ok = true;
           method = "setSessionTimerInit";
         } catch {
-          // 폴백으로 아래 submission 시도
+          // 폴백으로 아래 버튼/submission 시도
+        }
+      }
+
+      if (!ok) {
+        try {
+          const btnClock = mainApp?.lookup?.("btnClock");
+          if (btnClock && typeof btnClock.click === "function") {
+            btnClock.click();
+            ok = true;
+            method = "btnClock";
+          }
+        } catch {
+          // 폴백 계속
         }
       }
 
@@ -56,9 +69,11 @@
     );
   });
 
-  // 학생부 기록(행동특성 및 종합의견, 자율·자치활동, 진로활동 등) 그리드 탐색
+  // 학생부 기록(행동특성 및 종합의견, 자율·자치활동, 진로활동, 학기말 종합의견 등) 그리드 탐색
+  const NAME_COL_CANDIDATES = ["stuFlnm", "stdntNm"];
+  const NO_COL_CANDIDATES = ["clsNo", "stdntCn"];
   const TEXT_COL_CANDIDATES = [
-    "gnrlzOpiCn",        // 행동특성 및 종합의견
+    "gnrlzOpiCn",        // 행동특성 및 종합의견 / 학기말 종합의견
     "speclActSpablMteCn", // 자율·자치활동 / 진로활동 / 동아리 특기사항
     "sbjtSpablMteCn",    // 교과 세특
     "spablMteCn",        // 기타 특기사항
@@ -82,8 +97,12 @@
           if (rowCount <= 0) continue;
 
           const colNames = ds.getColumnNames?.() ?? [];
-          if (!colNames.includes("stuFlnm")) continue;
+          const nameCol = NAME_COL_CANDIDATES.find((col) =>
+            colNames.includes(col)
+          );
+          if (!nameCol) continue;
 
+          const noCol = NO_COL_CANDIDATES.find((col) => colNames.includes(col));
           const textCol = TEXT_COL_CANDIDATES.find((col) =>
             colNames.includes(col)
           );
@@ -94,14 +113,22 @@
             g.visible !== false &&
             Boolean(rect && rect.width > 0 && rect.height > 0);
 
+          const baseTitle = app.app?.title || app.app?.id || "학생부 자료 기록";
+          const firstSubject = colNames.includes("sbjtCdNm")
+            ? String(ds.getValue(0, "sbjtCdNm") ?? "").trim()
+            : "";
+          const title = firstSubject ? `${baseTitle} (${firstSubject})` : baseTitle;
+
           screens.push({
             app,
             grid: g,
             ds,
             appId: app.app?.id || app.id || "",
-            title: app.app?.title || app.app?.id || "학생부 자료 기록",
+            title,
             dsId: ds.id || "",
             gridId: g.id || "",
+            nameCol,
+            noCol: noCol || "",
             textCol,
             visible,
             rowCount,
@@ -128,7 +155,7 @@
               requestId,
               ok: false,
               error:
-                "현재 열려 있는 NEIS 화면에서 학생부 기록(자율·진로·행특) 목록을 찾지 못했습니다. 먼저 해당 메뉴를 열어 학생 목록을 조회해 주세요.",
+                "현재 열려 있는 NEIS 화면에서 학생부 기록(자율·진로·행특·학기말 종합의견) 목록을 찾지 못했습니다. 먼저 해당 메뉴를 열어 학생 목록을 조회해 주세요.",
             },
           })
         );
@@ -143,8 +170,11 @@
       const rows = [];
       const rowCount = selected.ds.getRowCount();
       for (let i = 0; i < rowCount; i++) {
-        const clsNo = String(selected.ds.getValue(i, "clsNo") ?? i + 1);
-        const stuFlnm = String(selected.ds.getValue(i, "stuFlnm") ?? "");
+        const clsNo = String(
+          (selected.noCol ? selected.ds.getValue(i, selected.noCol) : null) ??
+            i + 1
+        );
+        const stuFlnm = String(selected.ds.getValue(i, selected.nameCol) ?? "");
         const stuInvlNo = String(selected.ds.getValue(i, "stuInvlNo") ?? "");
         const text = String(selected.ds.getValue(i, selected.textCol) ?? "");
         rows.push({

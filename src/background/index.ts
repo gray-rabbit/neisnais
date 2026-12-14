@@ -29,6 +29,40 @@ chrome.action.onClicked.addListener(async (tab) => {
 // 사이드패널 설정 (선택사항)
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
+// 백그라운드 탭 스로틀링 우회: 5분마다 열려 있는 NEIS 탭에 세션 점검 신호 전송
+const SESSION_ALARM_NAME = 'neisnais-session-keepalive';
+
+function ensureSessionKeepaliveAlarm() {
+    chrome.alarms.get(SESSION_ALARM_NAME, (existing) => {
+        if (!existing) {
+            chrome.alarms.create(SESSION_ALARM_NAME, { periodInMinutes: 5 });
+        }
+    });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+    ensureSessionKeepaliveAlarm();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+    ensureSessionKeepaliveAlarm();
+});
+
+ensureSessionKeepaliveAlarm();
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name !== SESSION_ALARM_NAME) return;
+    chrome.tabs.query({ url: 'https://*.neis.go.kr/*' }, (tabs) => {
+        for (const tab of tabs) {
+            if (!tab.id || !tab.url || tab.url.includes('open.neis.go.kr')) continue;
+            chrome.tabs.sendMessage(tab.id, { type: 'NEISNAIS_CHECK_SESSION' }, () => {
+                // 콘텐츠 스크립트 미로드 탭 오류 무시
+                void chrome.runtime.lastError;
+            });
+        }
+    });
+});
+
 const notificationTabMap = new Map<string, number>();
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

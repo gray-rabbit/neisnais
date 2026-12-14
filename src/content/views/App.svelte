@@ -6,7 +6,7 @@
   let batchIncomingLines = $state<string[]>([]);
   let batchSyncVersion = $state(0);
 
-  const SESSION_EXTEND_THRESHOLD_SEC = 15 * 60; // 15분 이하 시 자동 연장
+  const SESSION_EXTEND_THRESHOLD_SEC = 20 * 60; // 20분 이하 시 자동 연장 (10분 경고 팝업 전 여유 확보)
   const EXTEND_COOLDOWN_MS = 30 * 1000; // 중복 연장 방지 쿨다운
   const TODO_POLL_INTERVAL_MS = 60 * 1000; // 1분마다 나의 할일 확인
 
@@ -123,7 +123,7 @@
         settled = true;
         window.removeEventListener("neisnais:extend-session-result", onResult);
         resolve(false);
-      }, 1000);
+      }, 8000);
     });
   }
 
@@ -204,21 +204,20 @@
         }
       }
 
-      // 2차: 인페이지 새로고침 버튼 클릭 시도
-      const refreshBtn =
+      // 2차: 상단 세션시간 시계 버튼 또는 인페이지 새로고침 버튼 클릭 시도
+      const clockOrRefreshBtn =
+        document.querySelector<HTMLElement>('[aria-label="세션시간"]') ??
         document.querySelector<HTMLElement>('[aria-label="승인사항 새로고침"]') ??
         document.querySelector<HTMLElement>('[aria-label="나의 할일 새로고침"]');
-      if (refreshBtn) {
-        refreshBtn.click();
+      if (clockOrRefreshBtn) {
+        clockOrRefreshBtn.click();
         const updatedText = await waitAndCheckExtended(beforeSec);
         if (updatedText) {
           showSessionExtendedPopup(updatedText);
           return;
         }
       }
-
-      // 최후 수단: 모두 실패한 경우에만 페이지 새로고침
-      window.location.reload();
+      // 작성 중인 생기부/성적 내용이 날아가지 않도록 강제 페이지 새로고침은 하지 않음
     } finally {
       extending = false;
     }
@@ -433,13 +432,26 @@
           batchSyncVersion += 1;
         }
         sendResponse({ ok: true });
+      } else if (message?.type === "NEISNAIS_CHECK_SESSION") {
+        checkSessionTimer();
+        sendResponse({ ok: true });
       }
     };
     chrome.runtime.onMessage.addListener(onRuntimeMessage);
 
+    const onWake = () => {
+      if (document.visibilityState === "visible") {
+        checkSessionTimer();
+      }
+    };
+    document.addEventListener("visibilitychange", onWake);
+    window.addEventListener("focus", checkSessionTimer);
+
     return () => {
       clearTimeout(initialTodoTimeout);
       chrome.runtime.onMessage.removeListener(onRuntimeMessage);
+      document.removeEventListener("visibilitychange", onWake);
+      window.removeEventListener("focus", checkSessionTimer);
     };
   });
 
@@ -455,7 +467,16 @@
   <BatchSpellModal
     incomingLines={batchIncomingLines}
     syncVersion={batchSyncVersion}
-    onClose={() => (showBatchModal = false)}
+    onClose={() => {
+      showBatchModal = false;
+      batchIncomingLines = [];
+      batchSyncVersion = 0;
+      try {
+        chrome.runtime.sendMessage({ type: "NEISNAIS_BATCH_MODAL_CLOSED" });
+      } catch {
+        // 사이드패널이 닫혀 있으면 무시
+      }
+    }}
   />
 {/if}
 
